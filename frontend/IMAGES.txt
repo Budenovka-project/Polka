@@ -1,0 +1,21 @@
+Фотографии учебной витрины — DummyJSON Products (https://dummyjson.com/docs/products).
+10.webp  https://cdn.dummyjson.com/product-images/fragrances/gucci-bloom-eau-de/1.webp
+100.webp  https://cdn.dummyjson.com/product-images/mobile-accessories/apple-airpods/1.webp
+101.webp  https://cdn.dummyjson.com/product-images/mobile-accessories/apple-airpods-max-silver/1.webp
+103.webp  https://cdn.dummyjson.com/product-images/mobile-accessories/apple-homepod-mini-cosmic-grey/1.webp
+106_2.webp  https://cdn.dummyjson.com/product-images/mobile-accessories/apple-watch-series-4-gold/2.webp
+123.webp  https://cdn.dummyjson.com/product-images/smartphones/iphone-13-pro/1.webp
+14.webp  https://cdn.dummyjson.com/product-images/furniture/knoll-saarinen-executive-conference-chair/1.webp
+140.webp  https://cdn.dummyjson.com/product-images/sports-accessories/basketball/1.webp
+152.webp  https://cdn.dummyjson.com/product-images/sports-accessories/tennis-racket/1.webp
+155.webp  https://cdn.dummyjson.com/product-images/sunglasses/classic-sun-glasses/1.webp
+159.webp  https://cdn.dummyjson.com/product-images/tablets/ipad-mini-2021-starlight/1.webp
+174.webp  https://cdn.dummyjson.com/product-images/womens-bags/prada-women-bag/1.webp
+175.webp  https://cdn.dummyjson.com/product-images/womens-bags/white-faux-leather-backpack/1.webp
+46.webp  https://cdn.dummyjson.com/product-images/home-decoration/plant-pot/1.webp
+47.webp  https://cdn.dummyjson.com/product-images/home-decoration/table-lamp/1.webp
+7.webp  https://cdn.dummyjson.com/product-images/fragrances/chanel-coco-noir-eau-de/1.webp
+78_2.webp  https://cdn.dummyjson.com/product-images/laptops/apple-macbook-pro-14-inch-space-grey/2.webp
+88_2.webp  https://cdn.dummyjson.com/product-images/mens-shoes/nike-air-jordan-1-red-and-black/2.webp
+90_4.webp  https://cdn.dummyjson.com/product-images/mens-shoes/puma-future-rider-trainers/4.webp
+94.webp  https://cdn.dummyjson.com/product-images/mens-watches/longines-master-collection/1.webp
