@@ -1,0 +1,139 @@
+name: marketplace-backend
+
+x-app: &app
+  image: marketplace-backend:local
+  pull_policy: never
+  restart: unless-stopped
+
+x-postgres: &postgres
+  PGHOST: db
+  PGDATABASE: marketplace
+  PGUSER: market_app
+  PGPASSWORD: ${APP_PASSWORD:?Run python setup_env.py}
+
+x-messaging: &messaging
+  <<: *postgres
+  RABBITMQ_HOST: rabbitmq
+  RABBITMQ_USER: market
+  RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?Run python setup_env.py}
+
+x-worker-depends: &worker-depends
+  migrate:
+    condition: service_completed_successfully
+  rabbitmq:
+    condition: service_healthy
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: marketplace
+      POSTGRES_USER: market
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run python setup_env.py}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:${DB_PORT:-5433}:5432"
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "market", "-d", "marketplace"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  migrate:
+    <<: *app
+    build: ./backend
+    pull_policy: build
+    restart: "no"
+    environment:
+      <<: *postgres
+      PGUSER: market
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Run python setup_env.py}
+      APP_PASSWORD: ${APP_PASSWORD:?Run python setup_env.py}
+      SEED_CATALOG: ${SEED_CATALOG:-0}
+      DEMO_SELLER_PASSWORD: ${DEMO_SELLER_PASSWORD:-}
+    command: ["python", "-m", "app.db"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    <<: *app
+    environment:
+      <<: *postgres
+      CARRIER_KEY: ${CARRIER_KEY:?Run python setup_env.py}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://localhost:3000}
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health',timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-3000}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  rabbitmq:
+    image: rabbitmq:4-alpine
+    restart: unless-stopped
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: market
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Run python setup_env.py}
+    volumes:
+      - rabbit_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 8s
+      retries: 30
+
+  publisher:
+    <<: *app
+    command: ["python", "-m", "app.notifications", "publisher"]
+    environment: *messaging
+    depends_on: *worker-depends
+
+  mailer:
+    <<: *app
+    command: ["python", "-m", "app.notifications", "mailer"]
+    environment:
+      <<: *messaging
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_SECURITY: ${SMTP_SECURITY:-plain}
+      SMTP_FROM: ${SMTP_FROM:-orders@marketplace.local}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+    depends_on: *worker-depends
+
+  mailpit:
+    image: axllent/mailpit:v1.27.9
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${MAIL_PORT:-8025}:8025"
+    volumes:
+      - mail_data:/data
+    environment:
+      MP_DATABASE: /data/mailpit.db
+
+volumes:
+  postgres_data:
+  rabbit_data:
+  mail_data:
