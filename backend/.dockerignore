@@ -1,0 +1,7 @@
+*
+!app/
+!sql/
+!tests/
+!requirements.txt
+**/__pycache__/
+**/*.pyc
