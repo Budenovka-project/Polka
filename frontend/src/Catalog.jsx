@@ -250,7 +250,7 @@ export function Product({ id }) {
           </span>
           <Buy product={product} />
           <p className="feature">
-            <Truck size={19} /> Доставка по указанному адресу
+            <Truck size={19} /> Выбор адреса доставки в корзине
           </p>
           <p className="feature">
             <ShieldCheck size={19} /> Оплата при получении

@@ -1,6 +1,46 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { ArrowRight, Package, Store, LogOut, ShieldCheck, MapPin } from 'lucide-react'
 import { api, useMarket, useAction, useLoad, ErrorBox, Heading, formData, Loading } from './shared'
+
+const phoneFormat = /^\+?(?:[0-9]{1,3}[ -]?)?(?:\([0-9]{2,5}\)[ -]?)?[0-9]+(?:[ -][0-9]+)*$/
+const phoneHint = 'Введите от 10 до 15 цифр, например +7 (999) 123-45-67'
+
+function PhoneField() {
+  const id = useId()
+  const [phone, setPhone] = useState('')
+  const [error, setError] = useState('')
+  function change(event) {
+    const input = event.currentTarget
+    const clean = input.value.replace(/[^0-9+() -]|(?!^)\+/g, '')
+    const filtered = clean !== input.value
+    const digits = clean.replace(/[^0-9]/g, '').length
+    const invalid = clean && (!phoneFormat.test(clean.trim()) || digits < 10 || digits > 15)
+    setPhone(clean)
+    input.setCustomValidity(invalid ? phoneHint : '')
+    setError(filtered ? 'В номере допустимы цифры, + в начале, пробелы, скобки и дефисы.' : '')
+  }
+  return (
+    <label>
+      Телефон для доставки (необязательно)
+      <input
+        type="tel"
+        inputMode="tel"
+        name="phone"
+        maxLength={32}
+        autoComplete="tel"
+        placeholder="+7 (999) 123-45-67"
+        value={phone}
+        onChange={change}
+        onInvalid={() => setError(phoneHint)}
+        onBlur={(e) => setError(e.currentTarget.validationMessage)}
+        aria-describedby={id}
+      />
+      <small id={id} className={error ? 'danger' : 'muted'} aria-live="polite">
+        {error || 'От 10 до 15 цифр'}
+      </small>
+    </label>
+  )
+}
 
 export function Auth({ after }) {
   const { login } = useMarket()
@@ -27,18 +67,7 @@ export function Auth({ after }) {
         Электронная почта
         <input name="email" type="email" required autoComplete="email" placeholder="name@example.com" />
       </label>
-      {register && (
-        <label>
-          Телефон для доставки
-          <input
-            type="tel"
-            name="phone"
-            maxLength={32}
-            autoComplete="tel"
-            placeholder="+7 999 123-45-67"
-          />
-        </label>
-      )}
+      {register && <PhoneField />}
       <label>
         Пароль
         <input
@@ -62,45 +91,12 @@ export function Auth({ after }) {
   )
 }
 
-export function AddressFields() {
-  return (
-    <div className="fields">
-      <label>
-        Город
-        <input name="city" required maxLength={150} autoComplete="address-level2" />
-      </label>
-      <label>
-        Улица
-        <input name="street" required maxLength={150} />
-      </label>
-      <label>
-        Дом
-        <input name="house" required maxLength={150} />
-      </label>
-      <label>
-        Квартира
-        <input name="apartment" maxLength={30} />
-      </label>
-    </div>
-  )
-}
 export const addressText = (a) =>
   [a.city, a.street, 'д. ' + a.house, a.apartment && 'кв. ' + a.apartment].filter(Boolean).join(', ')
 
 export function Account() {
   const { me, logout } = useMarket()
-  const addresses = useLoad('/addresses')
-  const [adding, setAdding] = useState(false)
-  const { error, busy, run } = useAction()
-  function save(event) {
-    event.preventDefault()
-    const data = formData(event)
-    run(async () => {
-      await api('/addresses', 'POST', data)
-      addresses.refresh()
-      setAdding(false)
-    })
-  }
+  const points = useLoad('/delivery-points')
   return (
     <>
       <Heading>Мой профиль</Heading>
@@ -132,28 +128,16 @@ export function Account() {
         </section>
         <section className="panel stack">
           <h2>Адреса доставки</h2>
-          {!addresses.data ? (
-            <Loading resource={addresses} />
+          <p className="muted">Выберите один из этих адресов при оформлении заказа в корзине.</p>
+          {!points.data ? (
+            <Loading resource={points} />
           ) : (
-            addresses.data.map((a) => (
+            points.data.map((a) => (
               <div className="feature" key={a.id}>
                 <MapPin size={18} />
                 {addressText(a)}
               </div>
             ))
-          )}
-          {adding ? (
-            <form className="stack" onSubmit={save}>
-              <AddressFields />
-              <ErrorBox message={error} />
-              <button className="primary" disabled={busy}>
-                Сохранить адрес
-              </button>
-            </form>
-          ) : (
-            <button className="soft" onClick={() => setAdding(true)}>
-              Добавить адрес
-            </button>
           )}
         </section>
       </div>

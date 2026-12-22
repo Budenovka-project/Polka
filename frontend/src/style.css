@@ -713,11 +713,47 @@ input::placeholder,
 textarea::placeholder {
   color: #9199aa;
 }
-input[type='checkbox'] {
+input[type='checkbox'],
+input[type='radio'] {
   height: 18px;
   min-height: 18px;
   width: 18px;
   accent-color: var(--blue);
+}
+.deliveryPoints {
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.deliveryPoints legend {
+  padding: 0 0 3px;
+  font-weight: 750;
+}
+.deliveryPoints label {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  margin-top: 8px;
+  padding: 11px 12px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+.deliveryPoints input {
+  flex: none;
+  margin: 0;
+  padding: 0;
+}
+.deliveryPoints label:hover {
+  border-color: #a2bafe;
+}
+.deliveryPoints label.chosen {
+  background: #eff4ff;
+  border-color: var(--blue);
+  color: #1645c7;
 }
 .check {
   flex-direction: row;

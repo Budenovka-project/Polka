@@ -1,10 +1,11 @@
 import hashlib
+import re
 import secrets
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Security
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, SecretStr
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, SecretStr, field_validator
 
 from .db import DB
 
@@ -22,7 +23,25 @@ class Login(Input):
 
 class Registration(Login):
     full_name: str = Field(min_length=1, max_length=150, pattern=r"\S")
-    phone: str | None = Field(default=None, max_length=32)
+    phone: str | None = Field(
+        default=None,
+        max_length=32,
+        description="Необязательный номер из 10–15 цифр. Разрешены + в начале, пробелы, скобки и дефисы.",
+        examples=["+7 (999) 123-45-67"],
+    )
+
+    @field_validator("phone")
+    @classmethod
+    def validate_phone(cls, value: str | None) -> str | None:
+        if value is None or value == "":
+            return None
+        # Сначала проверяем исходную строку, чтобы не принять номер с буквами.
+        number = value.strip(" ")
+        pattern = r"\+?(?:[0-9]{1,3}[ -]?)?(?:\([0-9]{2,5}\)[ -]?)?[0-9]+(?:[ -][0-9]+)*"
+        digits = re.sub(r"[^0-9]", "", number)
+        if not re.fullmatch(pattern, number) or not 10 <= len(digits) <= 15:
+            raise ValueError("Укажите 10–15 цифр, например +7 (999) 123-45-67")
+        return ("+" if number.startswith("+") else "") + digits
 
 
 class Store(Input):

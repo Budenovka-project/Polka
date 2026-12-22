@@ -36,21 +36,21 @@ BEGIN
     SELECT id INTO cart FROM carts WHERE user_id=buyer;
     INSERT INTO sellers(user_id, store_name) VALUES (owner_a,'Технополка') RETURNING id INTO shop_a;
     INSERT INTO sellers(user_id, store_name) VALUES (owner_b,'Дом и книги') RETURNING id INTO shop_b;
-    INSERT INTO addresses(user_id,city,street,house,apartment)
-    VALUES (buyer,'Москва','Учебная','10','1') RETURNING id INTO destination;
+    INSERT INTO addresses(user_id,point_id,city,street,house)
+    SELECT buyer,id,city,street,house FROM delivery_points WHERE id=1 RETURNING id INTO destination;
 
     INSERT INTO products(seller_id,category_id,title,price,attributes)
     VALUES (shop_a,(SELECT id FROM categories WHERE name='Аксессуары'),
-           'Кабель USB-C',490.00,'{"color":"black","length_m":2}') RETURNING id INTO cable;
+           'Кабель USB-C',490.00,'{"color":"black","length_m":2,"image_url":"/images/usb-c.webp"}') RETURNING id INTO cable;
     INSERT INTO products(seller_id,category_id,title,price,attributes)
     VALUES (shop_a,(SELECT id FROM categories WHERE name='Аксессуары'),
-           'USB-концентратор',1790.00,'{"color":"silver","ports":4}') RETURNING id INTO hub;
+           'USB-концентратор',1790.00,'{"color":"silver","ports":4,"image_url":"/images/usb-hub.webp"}') RETURNING id INTO hub;
     INSERT INTO products(seller_id,category_id,title,price,attributes)
     VALUES (shop_b,(SELECT id FROM categories WHERE name='Дом'),
-           'Настольная лампа',1499.90,'{"color":"white","power_w":12}') RETURNING id INTO lamp;
+           'Настольная лампа',1499.90,'{"color":"white","power_w":12,"image_url":"/images/47.webp"}') RETURNING id INTO lamp;
     INSERT INTO products(seller_id,category_id,title,price,attributes)
     VALUES (shop_b,(SELECT id FROM categories WHERE name='Книги'),
-           'Основы SQL',790.00,'{"pages":280,"language":"ru"}') RETURNING id INTO book;
+           'Основы SQL',790.00,'{"pages":280,"language":"ru","image_url":"/images/sql-book.webp"}') RETURNING id INTO book;
     INSERT INTO stock(product_id,quantity) VALUES (cable,30),(hub,10),(lamp,15),(book,8);
 
     INSERT INTO cart_items VALUES (cart,cable,2),(cart,hub,1),(cart,lamp,1);

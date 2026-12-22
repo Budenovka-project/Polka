@@ -15,11 +15,8 @@ router = APIRouter(tags=["Корзина и заказы"])
 Text = Annotated[str, Field(min_length=1, max_length=150, pattern=r"\S")]
 
 
-class Address(Input):
-    city: Text
-    street: Text
-    house: Text
-    apartment: str | None = Field(default=None, max_length=30)
+class DeliveryChoice(Input):
+    point_id: int = Field(strict=True, gt=0, description="ID из GET /delivery-points", examples=[1])
 
 
 class CartItem(Input):
@@ -28,7 +25,7 @@ class CartItem(Input):
 
 class Checkout(Input):
     seller_id: int = Field(gt=0)
-    address_id: int = Field(gt=0)
+    address_id: int = Field(strict=True, gt=0, description="ID адреса из ответа POST /addresses")
     request_id: UUID = Field(
         description="Новый UUID для каждого заказа. При повторе используйте тот же UUID."
     )
@@ -58,21 +55,35 @@ class AdminStatus(DeliveryConfirmation):
     comment: Text
 
 
-@router.post("/addresses", status_code=201, summary="Сохранить адрес доставки")
-def add_address(data: Address, user: User, db: DB):
-    return db.execute(
+@router.get("/delivery-points", summary="Доступные адреса доставки")
+def delivery_points(db: DB):
+    return db.execute("SELECT id, city, street, house FROM delivery_points ORDER BY id").fetchall()
+
+
+@router.post("/addresses", status_code=201, summary="Выбрать адрес доставки из списка")
+def add_address(data: DeliveryChoice, user: User, db: DB):
+    # Один адрес на пару покупатель/пункт, в том числе при одновременном выборе в двух вкладках.
+    db.execute(
         """
-        INSERT INTO addresses(user_id,city,street,house,apartment)
-        VALUES (%s,%s,%s,%s,%s) RETURNING *
-    """,
-        (user["id"], data.city, data.street, data.house, data.apartment),
+        INSERT INTO addresses(user_id, point_id, city, street, house)
+        SELECT %s, id, city, street, house FROM delivery_points WHERE id=%s
+        ON CONFLICT (user_id, point_id) DO NOTHING
+        """,
+        (user["id"], data.point_id),
+    )
+    address = db.execute(
+        "SELECT * FROM available_addresses WHERE user_id=%s AND point_id=%s",
+        (user["id"], data.point_id),
     ).fetchone()
+    if not address:
+        raise HTTPException(422, "Выберите адрес из списка доставки")
+    return address
 
 
-@router.get("/addresses", summary="Мои адреса")
+@router.get("/addresses", summary="Ранее выбранные адреса, доступные для доставки")
 def addresses(user: User, db: DB):
     return db.execute(
-        "SELECT * FROM addresses WHERE user_id=%s ORDER BY id", (user["id"],)
+        "SELECT * FROM available_addresses WHERE user_id=%s ORDER BY point_id", (user["id"],)
     ).fetchall()
 
 
