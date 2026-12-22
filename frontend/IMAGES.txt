@@ -19,3 +19,9 @@
 88_2.webp  https://cdn.dummyjson.com/product-images/mens-shoes/nike-air-jordan-1-red-and-black/2.webp
 90_4.webp  https://cdn.dummyjson.com/product-images/mens-shoes/puma-future-rider-trainers/4.webp
 94.webp  https://cdn.dummyjson.com/product-images/mens-watches/longines-master-collection/1.webp
+
+Локальные изображения для тестов и примеров SQL, созданные с помощью ИИ.
+usb-c.webp       Кабель USB-C
+phone-case.webp  Чехол
+usb-hub.webp     USB-концентратор
+sql-book.webp    Основы SQL

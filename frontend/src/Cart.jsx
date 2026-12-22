@@ -13,30 +13,21 @@ import {
   Loading,
   NumberControl,
   Photo,
-  formData,
 } from './shared'
-import { AddressFields, addressText } from './Account'
+import { addressText } from './Account'
 
-function StoreCart({ items, addresses }) {
+function StoreCart({ items, points }) {
   const { refreshCart, changeCart, cartBusy, me } = useMarket()
   const seller = items[0].seller_id
-  const [address, setAddress] = useState(String(addresses[0]?.id || ''))
-  const [created, setCreated] = useState(null)
+  const [pointId, setPointId] = useState(null)
   const { busy, run, error } = useAction()
   const total = items.reduce((sum, i) => sum + Math.round(i.price * 100) * i.quantity, 0) / 100
   const invalid = items.some((i) => !i.is_active || i.quantity > i.available)
   function checkout(e) {
     e.preventDefault()
-    const fields = formData(e)
+    if (!pointId || cartBusy || invalid) return
     run(async () => {
-      let aid = Number(address)
-      if (!aid) {
-        const signature = JSON.stringify(fields)
-        const entry =
-          created?.signature === signature ? created : await api('/addresses', 'POST', fields)
-        aid = entry.id
-        setCreated({ signature, id: aid })
-      }
+      const { id: aid } = await api('/addresses', 'POST', { point_id: pointId })
       const key = 'polka.checkout.' + me.id + '.' + seller
       const fingerprint = JSON.stringify([aid, items.map((i) => [i.product_id, i.quantity, i.price])])
       const pending = JSON.parse(sessionStorage.getItem(key) || 'null')
@@ -79,26 +70,28 @@ function StoreCart({ items, addresses }) {
       </section>
       <form className="panel stack" onSubmit={checkout}>
         <h2>Оформление заказа</h2>
-        {addresses.length > 0 && (
-          <label>
-            Адрес доставки
-            <select value={address} onChange={(e) => setAddress(e.target.value)}>
-              {addresses.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {addressText(a)}
-                </option>
-              ))}
-              <option value="">Новый адрес</option>
-            </select>
-          </label>
-        )}
-        {!address && <AddressFields />}
+        <fieldset className="deliveryPoints" disabled={busy}>
+          <legend>Выберите адрес доставки</legend>
+          {points.map((point) => (
+            <label key={point.id} className={pointId === point.id ? 'chosen' : ''}>
+              <input
+                type="radio"
+                name="point_id"
+                value={point.id}
+                required
+                checked={pointId === point.id}
+                onChange={() => setPointId(point.id)}
+              />
+              {addressText(point)}
+            </label>
+          ))}
+        </fieldset>
         <div className="split">
           <span>При получении</span>
           <strong>{money(total)}</strong>
         </div>
         <ErrorBox message={error} />
-        <button className="primary" disabled={busy || cartBusy || invalid}>
+        <button className="primary" disabled={!pointId || busy || cartBusy || invalid}>
           Оформить заказ
         </button>
       </form>
@@ -108,7 +101,7 @@ function StoreCart({ items, addresses }) {
 
 export function Cart() {
   const { cart } = useMarket()
-  const addresses = useLoad('/addresses')
+  const points = useLoad(cart.length ? '/delivery-points' : null)
   const groups = new Map()
   for (const i of cart) {
     if (!groups.has(i.seller_id)) groups.set(i.seller_id, [])
@@ -122,11 +115,11 @@ export function Cart() {
       )}
       {!cart.length ? (
         <Empty title="Корзина пока пуста" />
-      ) : !addresses.data ? (
-        <Loading resource={addresses} />
+      ) : !points.data ? (
+        <Loading resource={points} />
       ) : (
         Array.from(groups, ([id, items]) => (
-          <StoreCart key={id} items={items} addresses={addresses.data} />
+          <StoreCart key={id} items={items} points={points.data} />
         ))
       )}
     </>

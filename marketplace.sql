@@ -439,6 +439,96 @@ COMMENT ON COLUMN deliveries.delivery_date IS 'Момент подтвержде
 END
 $migration$;
 
+-- 004_delivery_points.sql
+DO $migration$
+BEGIN
+    IF EXISTS (SELECT 1 FROM schema_migrations WHERE filename='004_delivery_points.sql') THEN
+        IF NOT EXISTS (SELECT 1 FROM schema_migrations WHERE filename='004_delivery_points.sql'
+                       AND checksum='24d5062e1501fb4be2e6617935b79644a62be9e32bed7a8e50e4e9c353be48d7') THEN
+            RAISE EXCEPTION 'Версия 004_delivery_points.sql отличается от уже установленной';
+        END IF;
+        RETURN;
+    END IF;
+
+-- Общий список для витрины, профиля и API. Старые заказы хранят исходный адрес.
+CREATE TABLE delivery_points (
+    id smallint PRIMARY KEY CHECK (id BETWEEN 1 AND 5),
+    city text NOT NULL,
+    street text NOT NULL,
+    house text NOT NULL,
+    UNIQUE (city, street, house)
+);
+INSERT INTO delivery_points(id, city, street, house) VALUES
+    (1, 'Москва', 'ул. Тверская', '12'),
+    (2, 'Москва', 'ул. Арбат', '24'),
+    (3, 'Москва', 'проспект Мира', '33'),
+    (4, 'Москва', 'ул. Профсоюзная', '56'),
+    (5, 'Москва', 'Ленинградский проспект', '80');
+
+ALTER TABLE addresses
+    ADD COLUMN point_id smallint REFERENCES delivery_points(id),
+    ADD UNIQUE (user_id, point_id);
+
+-- У адресов, введённых вручную до обновления, point_id остаётся NULL.
+CREATE VIEW available_addresses AS
+SELECT a.* FROM addresses a JOIN delivery_points p
+    ON p.id = a.point_id AND p.city = a.city AND p.street = a.street AND p.house = a.house
+WHERE a.apartment IS NULL;
+
+-- Защищает также прямой вызов place_order со старым address_id.
+-- Обновление статуса прежней доставки не проверяет адрес повторно.
+CREATE FUNCTION check_delivery_address() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM available_addresses a JOIN orders o ON o.user_id = a.user_id
+        WHERE a.id = NEW.address_id AND o.id = NEW.order_id
+    ) THEN
+        RAISE EXCEPTION 'Выберите адрес из списка доставки';
+    END IF;
+    RETURN NEW;
+END $$;
+CREATE TRIGGER require_delivery_point BEFORE INSERT OR UPDATE OF address_id, order_id ON deliveries
+    FOR EACH ROW EXECUTE FUNCTION check_delivery_address();
+
+COMMENT ON TABLE delivery_points IS 'Пять учебных адресов доставки. В приложении доступны только для чтения.';
+COMMENT ON TABLE addresses IS 'Адрес, сохранённый для покупателя. Старые адреса доступны в истории заказов.';
+
+    INSERT INTO schema_migrations(filename,checksum)
+    VALUES ('004_delivery_points.sql', '24d5062e1501fb4be2e6617935b79644a62be9e32bed7a8e50e4e9c353be48d7');
+END
+$migration$;
+
+-- 005_product_images.sql
+DO $migration$
+BEGIN
+    IF EXISTS (SELECT 1 FROM schema_migrations WHERE filename='005_product_images.sql') THEN
+        IF NOT EXISTS (SELECT 1 FROM schema_migrations WHERE filename='005_product_images.sql'
+                       AND checksum='4b8d40a844c6953b25d3feba14573882295cd4b26b252d86e9ff2d01ca4bceb0') THEN
+            RAISE EXCEPTION 'Версия 005_product_images.sql отличается от уже установленной';
+        END IF;
+        RETURN;
+    END IF;
+
+-- Ранние версии проверочного сценария создавали эти товары без фотографии.
+-- Сохраняем остальные характеристики и ссылки, которые продавцы задали сами.
+UPDATE products p
+SET attributes = p.attributes || jsonb_build_object('image_url', photo.path)
+FROM sellers s, (VALUES
+    ('Тестовый магазин', 'Кабель USB-C', '/images/usb-c.webp'),
+    ('Тестовый магазин', 'Чехол', '/images/phone-case.webp'),
+    ('Технополка', 'Кабель USB-C', '/images/usb-c.webp'),
+    ('Технополка', 'USB-концентратор', '/images/usb-hub.webp'),
+    ('Дом и книги', 'Основы SQL', '/images/sql-book.webp'),
+    ('Дом и книги', 'Настольная лампа', '/images/47.webp')
+) AS photo(store_name, title, path)
+WHERE s.id = p.seller_id AND s.store_name = photo.store_name AND p.title = photo.title
+    AND coalesce(btrim(p.attributes->>'image_url'), '') = '';
+
+    INSERT INTO schema_migrations(filename,checksum)
+    VALUES ('005_product_images.sql', '4b8d40a844c6953b25d3feba14573882295cd4b26b252d86e9ff2d01ca4bceb0');
+END
+$migration$;
+
 COMMIT;
 -- Контрольная выборка после установки.
 SELECT tablename AS table_name FROM pg_tables WHERE schemaname='public' ORDER BY tablename;

@@ -31,25 +31,34 @@ def request(method, path, data=None, token=None, expected=200, key=None):
         return json.loads(content) if content else None
 
 
-def account(name):
+def account(name, phone=None):
     credentials = {"email": uuid4().hex + "@example.com", "password": uuid4().hex}
-    info = request("POST", "/auth/register", {**credentials, "full_name": name}, expected=201)
+    data = {**credentials, "full_name": name}
+    if phone:
+        for bad in ("абв", "+7 (999) 12A-45-67", "79991234567я", "123", "++79991234567"):
+            request("POST", "/auth/register", {**data, "phone": bad}, expected=422)
+        data["phone"] = phone
+    info = request("POST", "/auth/register", data, expected=201)
     token = info["access_token"]
+    if phone:
+        assert request("GET", "/me", token=token)["phone"] == "+79991234567"
     request("DELETE", "/auth/session", token=token, expected=204)
     request("GET", "/me", token=token, expected=401)
     return request("POST", "/auth/login", credentials)["access_token"]
 
 
-def address(token):
-    return request(
-        "POST", "/addresses", {"city": "Москва", "street": "Тестовая", "house": "7"}, token, 201
-    )["id"]
+def address(token, point):
+    row = request("POST", "/addresses", {"point_id": point["id"]}, token, 201)
+    assert row["point_id"] == point["id"]
+    assert all(row[key] == point[key] for key in ("city", "street", "house"))
+    assert row["apartment"] is None
+    return row["id"]
 
 
 def main():
     assert request("GET", "/health")["status"] == "ok"
     seller = account("Продавец")
-    buyer = account("Покупатель")
+    buyer = account("Покупатель", "+7 (999) 123-45-67")
     other = account("Другой покупатель")
     store = request("POST", "/sellers", {"store_name": "Тестовый магазин"}, seller, 201)["id"]
     category = next(c for c in request("GET", "/categories") if c["parent_id"] is not None)
@@ -57,7 +66,7 @@ def main():
         "category_id": category["id"],
         "title": "Кабель USB-C",
         "price": "149.90",
-        "attributes": {"color": "black"},
+        "attributes": {"color": "black", "image_url": "/images/usb-c.webp"},
     }
     product = request("POST", "/seller/products", {**card, "quantity": 5}, seller, 201)["id"]
     query = f"/products?category_id={category['parent_id']}&seller_id={store}&attributes=%7B%22color%22%3A%22black%22%7D"
@@ -65,12 +74,27 @@ def main():
     product_url = f"/products/{product}"
     item_url = f"/cart/items/{product}"
     request("PUT", item_url, {"quantity": 2}, buyer)
-    buyer_address = address(buyer)
-    other_address = address(other)
+    points = request("GET", "/delivery-points")
+    assert len(points) == len({(p["city"], p["street"], p["house"]) for p in points}) == 5
+    for bad in (
+        {"city": "Москва", "street": "Тестовая", "house": "7"},
+        {"point_id": 999},
+        {"point_id": 1, "apartment": "123"},
+        {"point_id": True},
+        {},
+    ):
+        request("POST", "/addresses", bad, buyer, 422)
+    assert request("GET", "/addresses", token=buyer) == []
+    buyer_address = address(buyer, points[0])
+    assert address(buyer, points[0]) == buyer_address
+    assert len(request("GET", "/addresses", token=buyer)) == 1
+    other_address = address(other, points[-1])
+    print("OK · Проверка телефона и выбор из пяти адресов", flush=True)
     order_data = {"seller_id": store, "address_id": buyer_address, "request_id": str(uuid4())}
     request("POST", "/orders", {**order_data, "address_id": other_address}, buyer, 409)
     order = request("POST", "/orders", order_data, buyer)
     assert order["status"] == "created" and float(order["total_amount"]) == 299.80
+    assert all(order[key] == points[0][key] for key in ("city", "street", "house"))
     assert request("POST", "/orders", order_data, buyer)["id"] == order["id"]
     assert request("GET", product_url)["quantity"] == 3
     assert request("GET", "/cart", token=buyer) == []
@@ -123,9 +147,15 @@ def main():
     print("Трек-номер:", track, flush=True)
 
     # Не хватает второй позиции. Запас первой и корзина должны сохраниться.
-    second = request(
-        "POST", "/seller/products", {**card, "title": "Чехол", "quantity": 1}, seller, 201
-    )["id"]
+    case = {
+        **card,
+        "title": "Чехол",
+        "quantity": 1,
+        "attributes": {"color": "black", "image_url": "/images/phone-case.webp"},
+    }
+    second = request("POST", "/seller/products", case, seller, 201)["id"]
+    assert request("GET", product_url)["attributes"]["image_url"] == "/images/usb-c.webp"
+    assert request("GET", f"/products/{second}")["attributes"]["image_url"] == "/images/phone-case.webp"
     second_item = f"/cart/items/{second}"
     request("PUT", item_url, {"quantity": 1}, buyer)
     request("PUT", second_item, {"quantity": 1}, buyer)

@@ -49,10 +49,13 @@ export async function api(path, method = 'GET', data) {
       window.dispatchEvent(new Event('session-expired'))
     }
     let message = result?.detail
-    if (Array.isArray(message))
-      message = message[0]?.loc.includes('email')
-        ? 'Проверьте адрес электронной почты'
-        : 'Проверьте заполнение полей'
+    if (Array.isArray(message)) {
+      const fields = message[0]?.loc || []
+      if (fields.includes('email')) message = 'Проверьте адрес электронной почты'
+      else if (fields.includes('phone')) message = 'Введите от 10 до 15 цифр в номере телефона'
+      else if (fields.includes('point_id')) message = 'Выберите адрес доставки из списка'
+      else message = 'Проверьте заполнение полей'
+    }
     if (res.status === 404 && path.startsWith('/track/'))
       message = 'Заказ с таким трек-номером не найден'
     throw Error(typeof message === 'string' ? message : 'Сервис временно недоступен')
